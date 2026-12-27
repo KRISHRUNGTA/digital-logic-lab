@@ -1,2 +1,42 @@
-# digital-logic-lab
-Learn Digital System Design and Verilog
+# Digital Logic Lab
+
+Learn Digital System Design and Verilog, from half adder to Hamming code: 48 topics with lessons, live circuits, RTL code explained line by line, revision and interview questions. Students can log in to keep their progress, history and study time.
+
+Plain HTML, CSS and JavaScript. No build step. User data is stored in a Google Sheet that belongs to you.
+
+## Part 1: Database (Google Sheet), about 5 minutes
+
+1. Open https://sheets.new and name the sheet "Digital Logic Lab data".
+2. Extensions > Apps Script. Delete what is there, paste all of `backend/Code.gs`, save.
+3. Choose `setup` in the function list and press Run. Google asks for permission. As it is your own script, Google shows "Google hasn't verified this app": choose Advanced, then "Go to ... (unsafe)", then Allow. It needs access to this sheet and to send the login emails.
+4. Deploy > New deployment > type "Web app". Execute as: **Me**. Who has access: **Anyone**. Press Deploy and copy the link that ends with `/exec`.
+5. Paste the link into `config.js`: `API: 'https://script.google.com/macros/s/.../exec'`
+
+After changing Code.gs later: Deploy > Manage deployments > Edit > Version: New version. The link stays the same.
+
+## Part 2: Put it online
+
+**GitHub Pages:** create a public repository, upload everything in this folder, then Settings > Pages > Branch: main, folder: / (root).
+
+**Vercel:** import the same repository, Framework preset: Other, no build command. Deploy.
+
+## Your data
+
+| Tab | What is in it |
+|---|---|
+| Users | name, email, joined, last active, topics done, minutes |
+| Progress | each topic: done or not, date, question marks, last opened |
+| Study | each day: session time and time on the website |
+
+For Excel: File > Download > Microsoft Excel (.xlsx). A hidden tab "Sessions" keeps logins alive, please leave it.
+
+Do not share this sheet publicly. It contains the names and emails of your users.
+
+## Limits
+
+- A normal Gmail account can send about 100 emails a day, so about 100 logins a day. A login lasts 60 days on a device. For a whole batch, let people sign up over several days.
+- Google Sheets is fine for a few hundred users. For thousands, move to a real database.
+
+## PDF pages
+
+The folder `pg` holds scanned handwritten notes. Publish them only if the person who wrote them agrees. To leave them out, set `SHOW_PDF: false` in `config.js` and delete the folder `pg`.
