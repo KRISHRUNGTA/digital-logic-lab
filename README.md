@@ -20,7 +20,7 @@ After changing Code.gs later: Deploy > Manage deployments > Edit > Version: New 
 
 **Vercel:** import the same repository, Framework preset: Other, no build command. Deploy.
 
-After changing any .js file, raise the number in `?v=7` in `index.html` (all of them), so visitors do not get an old copy.
+After changing any .js file, raise the number in `?v=8` in `index.html` (all of them), so visitors do not get an old copy.
 
 ## Your data
 

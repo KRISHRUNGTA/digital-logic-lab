@@ -1,7 +1,7 @@
 {
 const $=(q,e=document)=>e.querySelector(q), $$=(q,e=document)=>[...e.querySelectorAll(q)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/[⊕⊙]/g,'<span class="op">$&</span>');
 const UNITS={2:'Combinational logic',3:'Sequential logic',4:'Registers and counters',5:'Memory, programmable logic and codes'};
 const byId=Object.fromEntries(TOPICS.map(t=>[t.id,t]));
 const PLAY=typeof Playground!=='undefined', main=$('#main');
@@ -60,7 +60,7 @@ function progress(){
    <div class="cols"><div><h2>Last 14 days</h2><div class="fort" role="img" aria-label="Minutes on the website, last 14 days">${last.map(k=>`<div title="${nice(k)}: ${dur(siteSec(k))}"><i><u style="height:${siteSec(k)/top*100}%"></u></i>${+k.slice(8)}</div>`).join('')}</div><p class="cap">Time on the website. Full height = ${dur(top)}.</p>
      ${weak?`<p><a class="btn" href="#interview" id="weak">${weak} question${weak>1?'s':''} to revise again</a></p>`:''}</div>
     <div><h2>By unit</h2>${Object.entries(UNITS).map(([u,l])=>{const a=TOPICS.filter(t=>t.u==u),d=a.filter(isDone).length;return `<div class="unit"><span>${l}</span><span>${d} of ${a.length}</span><i><u style="width:${d/a.length*100}%"></u></i></div>`}).join('')}</div></div>
-   <h2>History</h2>${keys.length?`<ul class="hist">${keys.slice(0,60).map(k=>{const d=TOPICS.filter(t=>isDone(t)&&S.topics[t.id].on==k),o=TOPICS.filter(t=>S.topics[t.id]?.seen==k&&!d.includes(t));return `<li><b>${nice(k)}</b><div>${dur(siteSec(k))} on the website${d.length?`<p>Done: ${names(d)}</p>`:''}${o.length?`<p>Last opened: ${names(o)}</p>`:''}</div></li>`}).join('')}</ul>`:'<p class="empty">Nothing yet. Open a topic and your history starts here.</p>'}</section>`;
+   <h2>History</h2>${keys.length?Tables.text('his',['Day','Time on website','Topics done','Last opened'],keys.slice(0,60).map(k=>{const d=TOPICS.filter(t=>isDone(t)&&S.topics[t.id].on==k),o=TOPICS.filter(t=>S.topics[t.id]?.seen==k&&!d.includes(t));return [`<b>${nice(k)}</b>`,dur(siteSec(k)),names(d)||'<span class="nil">None</span>',names(o)||'<span class="nil">None</span>']})):'<p class="empty">Nothing yet. Open a topic and your history starts here.</p>'}</section>`;
   $('#weak')?.addEventListener('click',()=>qf='again');
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-login]'))Account.open()});
@@ -118,26 +118,33 @@ function sim(t){
    <div class="chip"><b>${esc(t.t.replace(/^(Designing |Asynchronous |Synchronous )/,''))}</b></div>
    <div class="pins outs">${s.out.map(([k,w],n)=>`<div><label>${k}${val(o[n],w)}</label><span>${bits(o[n],w).map(b=>`<i class="bit led2 ${b===1?'on':''}">${b}</i>`).join('')}</span></div>`).join('')}${s.seg?`<div class="d7">${digit(valid?o[0]:0)}</div>`:''}</div>`;
   $('#hint').textContent=!valid?'Careful: '+s.okt+'.':s.level?'Tap the inputs. This latch reacts while en = 1.':s.seq?`Set the inputs, then press the clock. Output changes on the ${s.edge} edge.`:'Tap the inputs and watch the outputs.';
+  mark(t);
   const again=id=>{sim(t);document.getElementById(id)?.focus({preventScroll:true})};
   $$('[data-k]',$('#sim')).forEach(b=>b.onclick=()=>{I[b.dataset.k]^=1<<b.dataset.b;if(s.level)st=s.next(I,st);again(b.id)});
   if($('#clk'))$('#clk').onclick=()=>{st=s.next(I,st);again('clk')};
   if($('#rst'))$('#rst').onclick=()=>{st=s.s0;again('rst')};
 }
+/* where the results start in the hand-made tables, and what the two halves are */
+const CUT={encoder:1,'priority-encoder':1,mux:2,'sr-latch':3,'d-latch':2,'sr-ff':3,'d-ff':2,'jk-ff':2,'t-ff':1,'siso-sipo':2,pipo:2,piso:1,'universal-shift':2,ram:2,'hamming-decoder':2,'ff-conversion':1,'master-slave-jk':1,'moore-fsm':1,'mealy-fsm':1,'state-reduction':1,'serial-adder':1,'ripple-counter':1,'decade-counter':1,'sync-updown':1,'mod-n':1,lockout:1,'freq-divider':1,'ring-counter':1,'johnson-counter':1,'hamming-encoder':1};
+const HALVES={'ff-conversion':['Change','Inputs needed'],'moore-fsm':null,'mealy-fsm':null,'state-reduction':null,'master-slave-jk':null,'serial-adder':null,'ripple-counter':null,'decade-counter':null,'sync-updown':null,'mod-n':null,lockout:null,'freq-divider':null,'ring-counter':null,'johnson-counter':null,'hamming-encoder':null};
 function table(t){
-  let h,r; const s=t.sim, n=s.in.reduce((a,x)=>a+x[1],0);
-  if(t.tt)({h,r}=t.tt); else if(!s.seq&&n<=4){
-    h=[...s.in,...s.out].map(x=>x[0]);r=[];
-    for(let v=0;v<1<<n;v++){let x=v;const i={};for(const[k,w]of[...s.in].reverse()){i[k]=x&((1<<w)-1);x>>=w}if(s.ok&&!s.ok(i))continue;const o=s.f(i);r.push([...s.in.map(([k,w])=>i[k].toString(2).padStart(w,0)),...s.out.map(([,w],j)=>o[j].toString(2).padStart(w,0))])}
-  } else return '';
-  const cut=t.tt?h.length:s.in.length;
-  return `<h2>${s.seq?'State table':'Truth table'}</h2><div class="scroll"><table><thead><tr>${h.map((x,i)=>`<th class="${i==cut?'out':''}">${esc(x)}</th>`).join('')}</tr></thead><tbody>${r.map(a=>`<tr>${a.map((x,i)=>`<td class="${i>=cut?'out':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const s=t.sim, n=s.in.reduce((a,x)=>a+x[1],0), bin=(v,w)=>v.toString(2).padStart(w,0), io=(a,b)=>[[a>1?'Inputs':'Input',a],[b>1?'Outputs':'Output',b]];
+  const split=v=>{const i={};for(const[k,w]of[...s.in].reverse()){i[k]=v%(2**w);v=Math.floor(v/2**w)}return i};
+  const row=i=>[...s.in.map(([k,w])=>bin(i[k],w)),...s.f(i).map((v,j)=>bin(v,s.out[j][1]))], head=[...s.in,...s.out].map(x=>x[0]);
+  if(t.tt){const c=CUT[t.id]||t.tt.h.length,h=HALVES[t.id];return `<h2>${s.seq?'State table':'Truth table'}</h2>`+Tables.values({head:t.tt.h,rows:t.tt.r,cut:c,groups:h===null?null:h?[[h[0],c],[h[1],t.tt.h.length-c]]:[[c>1?'Inputs':'Input',c],['Result',t.tt.h.length-c]],label:'State table'})}
+  if(s.seq)return '';
+  if(n<=4){const r=[];for(let v=0;v<1<<n;v++){const i=split(v);if(!s.ok||s.ok(i))r.push([v,row(i)])}
+    return '<h2>Truth table</h2>'+Tables.values({head,rows:r.map(x=>x[1]),cut:s.in.length,groups:io(s.in.length,s.out.length),attr:(_,k)=>`data-v="${r[k][0]}"`,label:'Truth table'})+'<p class="cap under">The marked row is what the circuit above shows now.</p>'}
+  const r=[];for(let v=2**n-1,k=0;k<400&&r.length<6;k++,v=(v*7+37)%2**n){const i=split(v);if(!s.ok||s.ok(i))r.push(row(i))}
+  return `<h2>Sample values</h2><p class="cap">The full table has ${(2**n).toLocaleString('en')} rows, so here are six of them.</p>`+Tables.values({head,rows:r,cut:s.in.length,groups:io(s.in.length,s.out.length),label:'Sample values'});
 }
+function mark(t){const v=t.sim.in.reduce((a,[k,w])=>a*2**w+I[k],0);$$('tr[data-v]').forEach(r=>{const on=+r.dataset.v===v;r.classList.toggle('now',on);on?r.setAttribute('aria-current','true'):r.removeAttribute('aria-current')})}
 /* K-maps and timing diagrams are worked out from the same model as the live circuit */
 function kmaps(t){
   const s=t.sim, n=s.in.reduce((a,x)=>a+x[1],0); if(s.seq||n<2||n>4||['decoder','demux'].includes(t.id))return '';
   const G={1:['0','1'],2:['00','01','11','10']}, rb=n>>1, cb=n-rb, names=s.in.flatMap(([k,w])=>w>1?[...Array(w).keys()].reverse().map(b=>k+b):[k]);
   const at=v=>{let x=v;const i={};for(const[k,w]of[...s.in].reverse()){i[k]=x&((1<<w)-1);x>>=w}return s.ok&&!s.ok(i)?null:s.f(i)};
-  return `<h2>K-map${s.out.length+s.out[0][1]>2?'s':''}</h2><p class="cap">Small number = minterm.${s.ok?' X = don\'t care.':''} Group the 1s in 1, 2, 4 or 8 to get the formulas.</p><div class="kms">${s.out.flatMap(([k,w],j)=>[...Array(w).keys()].reverse().map(b=>`<div class="scroll"><table class="km"><caption>${s.seg?'segment '+'gfedcba'[b]:k+(w>1?b:'')}</caption><tr><th>${names.slice(0,rb).join('')} \\ ${names.slice(rb).join('')}</th>${G[cb].map(c=>`<th>${c}</th>`).join('')}</tr>${G[rb].map(r=>`<tr><th>${r}</th>${G[cb].map(c=>{const m=parseInt(r+c,2),o=at(m),v=o?(o[j]>>b)&1:'X';return `<td class="${v===1?'one':''}">${v}<sub>${m}</sub></td>`}).join('')}</tr>`).join('')}</table></div>`)).join('')}</div>`;
+  return `<h2>K-map${s.out.length+s.out[0][1]>2?'s':''}</h2><p class="cap">Small number = minterm.${s.ok?' X = don\'t care.':''} Group the 1s in 1, 2, 4 or 8 to get the formulas.</p><div class="kms">${s.out.flatMap(([k,w],j)=>[...Array(w).keys()].reverse().map(b=>`<div class="kmw"><table class="km"><caption>${s.seg?'segment '+'gfedcba'[b]:k+(w>1?b:'')}</caption><tr><th><span>${names.slice(0,rb).join(' ')}</span> \\ <span>${names.slice(rb).join(' ')}</span></th>${G[cb].map(c=>`<th>${c}</th>`).join('')}</tr>${G[rb].map(r=>`<tr><th>${r}</th>${G[cb].map(c=>{const m=parseInt(r+c,2),o=at(m),v=o?(o[j]>>b)&1:'X';return `<td class="${v===1?'one':''}">${v}<sub>${m}</sub></td>`}).join('')}</tr>`).join('')}</table></div>`)).join('')}</div>`;
 }
 function wave(t){
   const s=t.sim; if(!s.seq)return ''; const W=LEARN[t.id].wave||{}, N=Object.values(W)[0]?.length||{'decade-counter':11,'ripple-counter':9,'johnson-counter':9}[t.id]||7;
@@ -172,8 +179,8 @@ function shut(){$('#pdf').hidden=true;document.body.classList.remove('split');$(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pdf]');if(b)pdf(+b.dataset.pdf)});
 addEventListener('keydown',e=>{if($('#pdf').hidden||e.target.matches('input,select'))return;if(e.key=='Escape')shut();if(e.key=='ArrowLeft')pdf(pg-1);if(e.key=='ArrowRight')pdf(pg+1)});
 
-const eqs=t=>`<h2>Formulas</h2><div class="eq">${t.eq.map(e=>`<div>${esc(e)}</div>`).join('')}</div>`;
-const mem=t=>`<h2>Remember</h2><ul class="k">${t.mem.map(e=>`<li>${rich(e)}</li>`).join('')}</ul>`;
+const eqs=t=>`<h2>Formulas</h2>${Tables.equations(t.eq)}`;
+const mem=t=>`<h2>Remember</h2><ul class="k rl">${t.mem.map(e=>`<li>${rich(e)}</li>`).join('')}</ul>`;
 const hl=c=>esc(c).replace(/(\/\/[^\n]*)|\b(module|endmodule|input|output|wire|reg|assign|always|initial|begin|end|if|else|case|casez|endcase|default|posedge|negedge|for|integer|localparam|parameter|generate|endgenerate|genvar)\b|\b(and|or|not|xor|xnor|nand|buf)\b/g,(m,a,b,g)=>a?`<i>${a}</i>`:b?`<b>${b}</b>`:`<u>${g}</u>`);
 const WHY={s:'Structural: connect gates and smaller modules, like wiring a circuit.',d:'Dataflow: write the logic equations with assign.',b:'Behavioral: describe what it does inside always.',t:'Testbench: works with any of the three codes. Put one code and this in the same project and run.'};
 function body(t){
@@ -181,10 +188,10 @@ function body(t){
   if(tab=='learn'){
     const L=LEARN[t.id], ul=a=>`<ul class="k">${a.map(x=>`<li>${rich(x)}</li>`).join('')}</ul>`;
     b.innerHTML=`<div class="cols"><div><h2>In simple words</h2><p class="lead">${rich(L.w)}</p><h2>Key points</h2>${ul(t.k)}
-      <h2>How it works, step by step</h2><ol class="k">${L.how.map(x=>`<li>${rich(x)}</li>`).join('')}</ol>${eqs(t)}
-      <h2>Solved example</h2><div class="ex"><b>${esc(L.ex[0])}</b><ol>${L.ex.slice(1).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div></div>
+      <h2>How it works, step by step</h2><ol class="steps">${L.how.map(x=>`<li><span>${rich(x)}</span></li>`).join('')}</ol>${eqs(t)}
+      <h2>Solved example</h2>${Tables.example(L.ex)}</div>
      <div>${thumbs(t)}${table(t)}${wave(t)}${kmaps(t)}</div></div>
-     <div class="cols"><div><h2>Common mistakes</h2>${ul(L.bad)}</div><div>${mem(t)}</div></div><h2>Where it is used</h2><p class="lead">${esc(L.use)}</p>
+     <div class="cols"><div><h2>Common mistakes</h2>${ul(L.bad).replace('"k"','"k rl no"')}</div><div>${mem(t)}</div></div><h2>Where it is used</h2><p class="lead">${esc(L.use)}</p>
      <div class="bar end"><button class="red" id="done">${isDone(t)?'Mark as not done':'Mark as done'}</button><button class="btn" id="tocode">See the code</button></div>`;
     $('#tocode').onclick=()=>$('[data-t=code]').click();
     $('#done').onclick=()=>{const was=isDone(t);mutate('topics',t.id,x=>({...x,done:!was,on:was?'':day()}));
@@ -196,19 +203,20 @@ function body(t){
     b.innerHTML=`<div class="bar"><div class="seg" role="group" aria-label="Modeling style">${[['s','Structural'],['d','Dataflow'],['b','Behavioral'],['t','Testbench']].map(([k,l])=>`<button data-s="${k}" aria-pressed="${style==k}">${l}</button>`).join('')}</div><button class="btn" id="copy">Copy</button>${PLAY?`<a class="btn" href="#playground/code/${t.id}/${style=='t'?'b':style}">Run in playground</a><a class="btn" href="#playground/try/${t.id}">Write it yourself</a>`:''}</div>
      <p>${WHY[style]}${style=='d'&&t.sim.seq&&/always/.test(c)?' The next-state logic is dataflow. The flip-flop itself still needs an always block.':''}</p><pre class="num" tabindex="0"><code>${c.replace(/\n$/,'').split('\n').map(l=>`<span>${hl(l)}\n</span>`).join('')}</code></pre>
      ${style=='t'?'':`<h2>Why it is written this way</h2><p class="lead">${rich(IDEA[t.id][style])}</p>`}
-     <h2>Line by line</h2><ol class="lines">${explain(t,style,c).map(x=>`<li><div><small>${x.from==x.to?'Line '+x.from:`Lines ${x.from}–${x.to}`}</small><code>${hl(x.code)}</code></div><p>${rich(x.why)}</p></li>`).join('')}</ol>
-     <h2>Keywords and symbols in this code</h2><dl class="keys">${keysOf(c).map(([,n,d])=>`<div><dt>${esc(n)}</dt><dd>${rich(d)}</dd></div>`).join('')}</dl>`;
+     <h2>Line by line</h2>${Tables.text('lbl',['Line','Code','What it does'],explain(t,style,c).map(x=>[x.from==x.to?x.from:`${x.from}–${x.to}`,`<code>${hl(x.code)}</code>`,rich(x.why)]))}
+     <h2>Keywords and symbols in this code</h2>${Tables.text('kw',['Keyword','Meaning'],keysOf(c).map(([,n,d])=>[`<code>${esc(n)}</code>`,rich(d)]))}`;
     $$('[data-s]').forEach(x=>x.onclick=()=>{style=x.dataset.s;body(t)});
     $('#copy').onclick=async e=>{const x=e.currentTarget;try{await navigator.clipboard.writeText(c);x.textContent='Copied'}catch(_){getSelection().selectAllChildren($('pre code'));x.textContent='Selected, now copy'}setTimeout(()=>x.textContent='Copy',1800)};
-  } else if(tab=='revise') b.innerHTML=`<div class="cols"><div>${eqs(t)}${mem(t)}</div><div>${table(t)}${wave(t)}</div></div>`;
+  } else if(tab=='revise') b.innerHTML=`<div class="cols"><div>${eqs(t)}${mem(t)}</div><div>${table(t)}${wave(t)}${kmaps(t)}</div></div>`;
   else {b.innerHTML=`<div class="qs">${t.qa.map((q,i)=>card(t,i)).join('')}</div>`}
+  mark(t);
 }
 
 /* ---------- interview questions ---------- */
 const open=new Set();
 function card(t,i,name){const[q,a,r]=t.qa[i],k=t.id+'.'+i,m=cards(t)[i],o=open.has(k);
-  return `<article class="q" id="q-${k.replace('.','-')}"><h3>${esc(q)}</h3><p class="meta">${name?`<a href="#${t.id}" data-tab="learn">${esc(t.t)}</a>`:''}${r?'<span>Common in interviews</span>':''}${m?`<span>${m=='ok'?'You knew this':'Revise again'}</span>`:''}</p>
-   ${o?`<p class="ans">${esc(a)}</p><div class="row"><button class="btn" data-q="${k}" data-m="ok">Got it</button><button class="btn" data-q="${k}" data-m="again">Revise again</button></div>`:`<button class="btn" data-q="${k}">Show answer</button>`}</article>`}
+  return `<article class="q" id="q-${k.replace('.','-')}"><div class="qt"><h3>${esc(q)}</h3><p class="meta">${name?`<a href="#${t.id}" data-tab="learn">${esc(t.t)}</a>`:''}${r?'<span>Common in interviews</span>':''}${m?`<span class="${m}">${m=='ok'?'You knew this':'Revise again'}</span>`:''}</p></div>
+   ${o?`<div class="ansb"><p class="ans">${esc(a)}</p><div class="row"><button class="btn" data-q="${k}" data-m="ok">Got it</button><button class="btn" data-q="${k}" data-m="again">Revise again</button></div></div>`:`<button class="btn" data-q="${k}">Show answer</button>`}</article>`}
 main.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const[id,i]=b.dataset.q.split('.'),t=byId[id];
   if(b.dataset.m){const m=b.dataset.m;mutate('topics',id,x=>({...x,cards:{...x.cards,[i]:m}}));open.delete(b.dataset.q)}else open.add(b.dataset.q);
   const el=b.closest('.q');el.outerHTML=card(t,+i,!byId[route()]);$(`#q-${id}-${i} button`)?.focus({preventScroll:true})});
