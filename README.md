@@ -1,6 +1,6 @@
 # Digital Logic Lab
 
-Learn Digital System Design and Verilog, from half adder to Hamming code: 48 topics with lessons, live circuits, RTL code explained line by line, revision and interview questions. Students can log in to keep their progress, history and study time.
+Learn Digital System Design and Verilog, from half adder to Hamming code: 48 topics with lessons, live circuits, RTL code explained line by line, revision, interview questions and a Verilog playground. Students can log in to keep their progress, history and study time.
 
 Plain HTML, CSS and JavaScript. No build step. User data is stored in a Google Sheet that belongs to you.
 
@@ -41,3 +41,10 @@ Do not share this sheet publicly. It contains the names and emails of your users
 
 The folder `pg` holds scanned handwritten notes. Publish them only if the person who wrote them agrees. To leave them out, set `SHOW_PDF: false` in `config.js` and delete the folder `pg`.
 - "online now" counts the browsers that have the website open. It uses a random number, updates once a minute, and is not saved in the sheet.
+
+## Verilog playground
+
+`playground.js` compiles and runs Verilog in the visitor's browser. No server is used and the code is not saved in the sheet. The folder `sim` holds:
+
+- Icarus Verilog 12 compiled to WebAssembly, from the npm package `iverilog-wasm` 12.0.0-rc.1 (GPL-2.0-or-later, see `sim/COPYING.txt` and `sim/NOTICE.txt`)
+- `editor.js`, a bundle of the CodeMirror 6 code editor (MIT)

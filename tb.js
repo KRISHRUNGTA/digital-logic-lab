@@ -4,7 +4,7 @@ function testbench(t){
   const w=n=>n>1?`[${n-1}:0] `:'', clk=s.seq&&!s.level, bits=s.in.reduce((a,x)=>a+x[1],0);
   const ins=s.in.map(x=>x[0]), ports=[...(clk?['clk']:[]),...(s.rst?['rst']:[]),...ins,...s.out.map(x=>x[0])];
   const fmt=[...ins,...s.out.map(x=>x[0])];
-  let o='`timescale 1ns/1ps\nmodule tb;\n';
+  let o='`timescale 1ns/1ns\nmodule tb;\n';
   if(clk)o+='  reg clk = 0;\n'; if(s.rst)o+='  reg rst = 1;\n';
   s.in.forEach(([k,n])=>o+=`  reg  ${w(n)}${k} = 0;\n`);
   s.out.forEach(([k,n])=>o+=`  wire ${w(n)}${k};\n`);
