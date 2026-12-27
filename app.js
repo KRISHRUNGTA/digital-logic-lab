@@ -72,14 +72,14 @@ function home(){
   const n=nextTopic(), d=doneList().length, back=[6,5,4,3,2,1,0].map(day), top=Math.max(1800,...back.map(siteSec)), run=streak();
   main.innerHTML=`<section class="hero"><div class="wrap two">
     <div><h1>Digital Logic Lab</h1><p>Digital System Design and Verilog, made for second-semester students. Pick any topic from half adder to Hamming code. Learn it, write it in three Verilog styles, revise it or practise interview questions.</p>
-      ${n?`<a class="next" href="#${n.id}" data-tab="learn"><small>${d?'Next topic':'Start here'}</small><b>${esc(n.t)}</b></a>`:'<p><b>All topics done.</b> Use Revise and Interview to stay sharp.</p>'}${PLAY?'<p class="alt"><a href="#playground">Open the Verilog playground</a></p>':''}</div>
+      ${n?`<a class="next" href="#${n.id}" data-tab="learn"><small>${d?'Next topic':'Start here'}</small><b>${esc(n.t)}</b></a>`:'<p><b>All topics done.</b> Use Revise and Interview to stay sharp.</p>'}${PLAY?'<p class="alt"><a href="#playground">Open the Verilog playground</a></p>':''}<p class="alt"><a href="#exams">See previous-year exam questions</a></p></div>
     <div class="panel"><div class="tot"><b>${d}<small> / ${TOPICS.length}</small></b><span>topics done</span><b>${run}</b><span>${run==1?'day':'days'} in a row</span></div>
       <div class="all" role="img" aria-label="${d} of ${TOPICS.length} topics done"><u style="width:${d/TOPICS.length*100}%"></u></div>
       <div class="week" role="img" aria-label="Time on the website, last 7 days">${back.map((k,i)=>`<div title="${dur(siteSec(k))}"><i><u style="height:${siteSec(k)/top*100}%"></u></i>${i==6?'Today':new Date(k+'T12:00').toLocaleDateString('en',{weekday:'short'})}</div>`).join('')}</div><a class="plink" href="#progress">See my progress</a></div>
   </div></section>
   ${Account.canLogin?`<section class="wrap"><div class="join"><h2>Log in and keep your progress</h2>${perks()}<button class="red" data-login>Log in or sign up</button></div></section>`:''}
   <section class="wrap list"><div class="bar"><h2><span id="cnt">${d}</span> of ${TOPICS.length} topics done</h2>
-    <a class="btn" href="#interview">All interview questions</a>${LAB.SHOW_PDF?'<button class="btn" data-pdf="1">Whole PDF</button>':''}<button class="btn" id="mix">Mixed round</button></div>
+    <a class="btn" href="#exams">Exam questions</a><a class="btn" href="#interview">All interview questions</a>${LAB.SHOW_PDF?'<button class="btn" data-pdf="1">Whole PDF</button>':''}<button class="btn" id="mix">Mixed round</button></div>
     <div class="bar"><input id="search" type="search" placeholder="Search topics" aria-label="Search topics" value="${esc(term)}">
     <div class="seg" role="group" aria-label="Filter">${[['all','All'],['todo','To do'],['done','Done'],['weak','Revise again']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter==k}">${l}</button>`).join('')}</div></div>
     <div id="topics"></div></section>`;
@@ -98,7 +98,7 @@ function listTopics(){
 
 /* ---------- topic page ---------- */
 let tab='learn', style='s', I={}, st;
-const TABS=[['learn','Learn'],['code','Code'],['revise','Revise'],['ask','Interview']];
+const TABS=[['learn','Learn'],['code','Code'],['revise','Revise'],['ask','Interview'],['exam','Exam']];
 function topic(t){
   document.title=t.t+' · Digital Logic Lab';
   I=Object.fromEntries(t.sim.in.map(([k])=>[k,0]));Object.assign(I,t.sim.init);st=t.sim.s0;if(t.sim.level)st=t.sim.next(I,st);
@@ -208,6 +208,8 @@ function body(t){
     $$('[data-s]').forEach(x=>x.onclick=()=>{style=x.dataset.s;body(t)});
     $('#copy').onclick=async e=>{const x=e.currentTarget;try{await navigator.clipboard.writeText(c);x.textContent='Copied'}catch(_){getSelection().selectAllChildren($('pre code'));x.textContent='Selected, now copy'}setTimeout(()=>x.textContent='Copy',1800)};
   } else if(tab=='revise') b.innerHTML=`<div class="cols"><div>${eqs(t)}${mem(t)}</div><div>${table(t)}${wave(t)}${kmaps(t)}</div></div>`;
+  else if(tab=='exam'){const l=EXAMS.q.filter(q=>q[1].includes(t.id)).sort((x,y)=>(y[1][0]==t.id)-(x[1][0]==t.id));
+    b.innerHTML=l.length?`<p class="cap under">Asked in VIT exams, reworded in simple English. Circuits and state diagrams are written as tables.</p><div class="qs">${l.map(q=>exam(q,t.id)).join('')}</div><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`:`<p class="empty">No question on this topic in the papers so far.</p><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`}
   else {b.innerHTML=`<div class="qs">${t.qa.map((q,i)=>card(t,i)).join('')}</div>`}
   mark(t);
 }
@@ -229,6 +231,31 @@ function interview(){
    <div class="qs">${l.map(([t,i])=>card(t,i,1)).join('')||'<p class="empty">Nothing marked yet.</p>'}</div></section>`;
   $('#qf').onchange=e=>{qf=e.target.value;interview()};
 }
+/* ---------- previous-year exam questions ---------- */
+const xname=k=>byId[k]?byId[k].t:EXAMS.extra[k], xopen=new Set();
+const xwave=(n,S)=>{const X=66,U=44,H=38,k=Object.keys(S);return `<div class="scroll"><svg class="wv" width="${X+n*U+8}" height="${k.length*H+4}" role="img" aria-label="Input waves: ${k.join(', ')}">${k.map((s,r)=>{const[v0,...ch]=S[s],y=r*H+8,h=v=>v?y+3:y+22;let v=v0,p=`M${X} ${h(v)}`;for(const c of ch){p+=`L${X+c*U} ${h(v)}`;v^=1;p+=`L${X+c*U} ${h(v)}`}return `<g class="${s=='clk'?'c':'i'}"><text x="0" y="${r*H+25}">${s}</text><path d="${p}L${X+n*U} ${h(v)}"/></g>`}).join('')}</svg></div>`};
+const xdata=b=>b.map(x=>x[0]=='c'?`<pre class="num" tabindex="0"><code>${x[1].split('\n').map(l=>`<span>${hl(l)}\n</span>`).join('')}</code></pre>`:x[0]=='e'?`<ul class="xe">${x[1].map(l=>`<li>${rich(l)}</li>`).join('')}</ul>`:x[0]=='w'?xwave(x[1],x[2]):x[2].every(r=>r.every(c=>c.length<9))||x[1].length>5?Tables.values({head:x[1],rows:x[2],label:'Question data'}):Tables.text('xt',x[1].map(esc),x[2].map(r=>r.map(rich)))).join('');
+function exam(q,here){const[id,tags,text,data,ans,paper,no,marks]=q,o=xopen.has(id);
+  return `<article class="q${data.length?' xq':''}" id="x-${id}"><div class="qt"><h3>${rich(text)}</h3>${xdata(data)}<p class="meta"><span>${esc(paper)}, Q${esc(no)}</span><span>${esc(marks)} marks</span>${tags.filter(k=>k!=here).map(k=>byId[k]?`<a href="#${k}" data-tab="exam">${esc(xname(k))}</a>`:`<a href="#exams/${k}">${esc(xname(k))}</a>`).join('')}</p></div>
+   ${!ans?'':o?`<div class="ansb"><p class="ans">${rich(ans)}</p></div>`:`<button class="btn" data-x="${id}" data-here="${here||''}">Show answer</button>`}</article>`}
+main.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const id=+b.dataset.x;xopen.add(id);b.closest('.q').outerHTML=exam(EXAMS.q.find(q=>q[0]==id),b.dataset.here)});
+let xterm='', xans=false;
+function exams(){
+  document.title='Exam questions · Digital Logic Lab';
+  const pick=route().split('/')[1]||'', order=[...TOPICS.map(t=>t.id),...Object.keys(EXAMS.extra)], used=order.filter(k=>EXAMS.q.some(q=>q[1].includes(k)));
+  const opt=l=>l.map(k=>`<option value="${k}" ${k==pick?'selected':''}>${esc(xname(k))} (${EXAMS.q.filter(q=>q[1].includes(k)).length})</option>`).join('');
+  main.innerHTML=`<section class="hero"><div class="wrap"><h1>Exam questions</h1><p>${EXAMS.q.length} questions from ${new Set(EXAMS.q.map(q=>q[5])).size} VIT papers of BECE102L and BEEE206L, sorted by topic. ${EXAMS.q.filter(q=>q[4]).length} have an answer.</p></div></section>
+  <section class="wrap"><div class="bar"><label for="xt">Topic</label><select id="xt"><option value="">All topics</option><optgroup label="Topics on this site">${opt(used.filter(k=>byId[k]))}</optgroup><optgroup label="More exam topics">${opt(used.filter(k=>!byId[k]))}</optgroup></select></div>
+  <div class="bar"><input id="search" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(xterm)}"><button class="btn" id="xa" aria-pressed="${xans}">Only with answer</button><span id="xn" role="status"></span></div>
+  <p class="cap">Questions are reworded in simple English. Circuits and state diagrams are written as tables. Answers come from the paper's own key, with mistakes corrected.</p><div id="xl"></div></section>`;
+  const list=()=>{const w=xterm.trim().toLowerCase(), f=EXAMS.q.filter(q=>(!pick||q[1].includes(pick))&&(!xans||q[4])&&(!w||(q[2]+' '+JSON.stringify(q[3])+' '+q[4]+' '+q[5]+' '+q[1].map(xname).join(' ')).toLowerCase().includes(w)));
+    $('#xn').textContent=f.length+(f.length==1?' question':' questions');
+    $('#xl').innerHTML=!f.length?'<p class="empty">No question matches.</p>':(pick?[pick]:order).map(k=>{const l=pick?f:f.filter(q=>q[1][0]==k);return l.length?`<h2>${byId[k]?`<a href="#${k}" data-tab="learn">${esc(xname(k))}</a>`:esc(xname(k))} <small>${l.length}</small></h2><div class="qs">${l.map(q=>exam(q,k)).join('')}</div>`:''}).join('')};
+  $('#xt').onchange=e=>location.hash='exams'+(e.target.value?'/'+e.target.value:'');
+  $('#search').oninput=e=>{xterm=e.target.value;list()};
+  $('#xa').onclick=e=>{xans=!xans;e.currentTarget.setAttribute('aria-pressed',xans);list()};
+  list();
+}
 let mix=null;
 function mixed(from,title){
   const src=from||(doneList().length>=2?doneList():TOPICS.slice(0,5)), l=src.flatMap(t=>t.qa.map((q,i)=>[t,i]));
@@ -242,7 +269,7 @@ function showMix(){if(!mix)return mixed();document.title='Mixed round · Digital
 
 /* ---------- routing ---------- */
 function route(){return decodeURIComponent(location.hash.slice(1))}
-function render(){const r=route();if(PLAY&&/^playground(\/|$)/.test(r)){if($('#pdf')&&!$('#pdf').hidden)shut();return Playground.open(main,r)}if(PLAY)Playground.close();byId[r]?topic(byId[r]):r=='interview'?interview():r=='progress'?progress():r=='mixed'?showMix():home()}
+function render(){const r=route();if(PLAY&&/^playground(\/|$)/.test(r)){if($('#pdf')&&!$('#pdf').hidden)shut();return Playground.open(main,r)}if(PLAY)Playground.close();byId[r]?topic(byId[r]):r=='interview'?interview():/^exams(\/|$)/.test(r)?exams():r=='progress'?progress():r=='mixed'?showMix():home()}
 function refresh(){const r=route();if(!r){if(document.activeElement?.id!='search')home()}else if(r=='progress')progress();else if(byId[r]&&tab!='code')body(byId[r])}
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-tab]');if(a){tab=a.dataset.tab;if(a.getAttribute('href')=='#'+route())render()}
   const h=e.target.closest('a[href="#"]');if(h){e.preventDefault();if(route())location.hash='';else scrollTo(0,0)}});

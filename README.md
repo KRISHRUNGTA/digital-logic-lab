@@ -1,6 +1,6 @@
 # Digital Logic Lab
 
-Learn Digital System Design and Verilog, from half adder to Hamming code: 48 topics with lessons, live circuits, RTL code explained line by line, revision, interview questions and a Verilog playground. Students can log in to keep their progress, history and study time.
+Learn Digital System Design and Verilog, from half adder to Hamming code: 48 topics with lessons, live circuits, RTL code explained line by line, revision, interview questions, previous-year exam questions (exams.js) and a Verilog playground. Students can log in to keep their progress, history and study time.
 
 Plain HTML, CSS and JavaScript. No build step. User data is stored in a Google Sheet that belongs to you.
 
@@ -20,7 +20,7 @@ After changing Code.gs later: Deploy > Manage deployments > Edit > Version: New 
 
 **Vercel:** import the same repository, Framework preset: Other, no build command. Deploy.
 
-After changing any .js file, raise the number in `?v=8` in `index.html` (all of them), so visitors do not get an old copy.
+After changing any .js file, raise the number in `?v=9` in `index.html` (all of them), so visitors do not get an old copy.
 
 ## Your data
 
