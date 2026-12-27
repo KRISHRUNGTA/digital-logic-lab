@@ -21,7 +21,10 @@ function testbench(t){
   } else if(s.ok){ // s and r never 1 together
     o+=`    for (n = 0; n < 12; n = n + 1) begin\n      ${clk?'@(negedge clk);':'#10;'}\n${ins.includes('en')?'      en = $random;\n':''}      s = $random;\n      r = ~s & $random;\n    end\n`;
   } else if(!ins.length) o+='    #200;\n';
-  else if(clk) o+=`    for (n = 0; n < 20; n = n + 1) begin\n      @(negedge clk);\n      {${ins.join(', ')}} = $random;\n    end\n`;
+  else if(clk&&ins.includes('we')&&s.warm){ // memory: write every word first, then read them all back
+    [1,0].forEach(we=>{o+=`    // ${we?'write':'read back'}\n`;s.warm.forEach(i=>o+=`    @(negedge clk) ${s.in.map(([k,n])=>`${k} = ${n}'d${k=='we'?we:i[k]};`).join(' ')}\n`)});
+    o=o.replace('  integer n;\n','');
+  } else if(clk) o+=`    for (n = 0; n < 20; n = n + 1) begin\n      @(negedge clk);\n      {${ins.join(', ')}} = $random;\n    end\n`;
   else o+=`    for (n = 0; n < ${bits<=5?1<<bits:20}; n = n + 1) begin\n      {${ins.join(', ')}} = ${bits<=5?'n':'$random'};\n      #10;\n    end\n`;
   return o+'    #20 $finish;\n  end\nendmodule\n';
 }

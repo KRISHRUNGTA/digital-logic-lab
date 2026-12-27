@@ -6,6 +6,7 @@ const Playground = (() => {
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {} } catch (e) { return {} } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} };
   const plain = s => s.replace(/"(?:\\.|[^"\\\n])*"/g, '""').replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
+  const s2 = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const topicOf = id => TOPICS.find(t => t.id === id), modOf = t => [...t.code.b.matchAll(/^module (\w+)/gm)].pop()[1];
   // plain Verilog-2005 like `iverilog` on a laptop, SystemVerilog only when the code uses it
   const SV = /\b(logic|always_comb|always_ff|always_latch|typedef|enum|struct|interface|package|import|bit|byte|int|string|foreach|unique|priority|assert)\b|\+\+/;
@@ -215,14 +216,14 @@ endmodule
     document.title = 'Verilog playground · Digital Logic Lab'; halt(); const me = ++run;
     main.innerHTML = `<section class="wrap play"><h1>Verilog playground</h1><p class="lead">Write Verilog, press Run and see the output and the waveform. Nothing to install.</p>
       <div class="bar"><label for="pt">Code</label><select id="pt"><option value="">${shared ? 'Shared code' : 'My own code'}</option>${[2, 3, 4, 5].map(u => `<optgroup label="${{ 2: 'Combinational logic', 3: 'Sequential logic', 4: 'Registers and counters', 5: 'Memory, PLDs and codes' }[u]}">${TOPICS.filter(x => x.u === u || +x.u === u).map(x => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${solved[x.id] ? '✓ ' : ''}${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select>
-        ${t ? `<div class="seg" role="group" aria-label="What to open">${[['try', 'Practice'], ...Object.entries(STYLE)].map(([k, l]) => `<button data-k="${k}" aria-pressed="${kind === 'try' ? k === 'try' : k === st}">${l}</button>`).join('')}</div>` : ''}</div>
-      ${kind === 'try' ? `<p class="task">Write the <b>${esc(t.t)}</b> yourself, then press Check my answer. Need help? <a href="#${t.id}" data-tab="learn">Read the lesson</a>.</p>` : shared ? '<p class="task">Someone shared this code with you. Read it, then press Run. Your changes stay with you.</p>' : ''}${shared === false ? '<p class="task">This link is broken or incomplete, so here is your own code.</p>' : ''}
+        ${t ? `<div class="seg" role="group" aria-label="What to open">${[...Object.entries(STYLE), ['try', 'Practice']].map(([k, l]) => `<button data-k="${k}" aria-pressed="${kind === 'try' ? k === 'try' : k === st}">${l}</button>`).join('')}</div>` : ''}</div>
+      ${kind === 'try' ? `<p class="task">Write the <b>${esc(t.t)}</b> yourself, then press Check my answer. The design below is empty on purpose. Need help? <a href="#${t.id}" data-tab="learn">Read the lesson</a> or <a href="#playground/code/${t.id}/d">see the working code</a>.</p>` : shared ? '<p class="task">Someone shared this code with you. Read it, then press Run. Your changes stay with you.</p>' : ''}${shared === false ? '<p class="task">This link is broken or incomplete, so here is your own code.</p>' : ''}
       <div class="seg etabs" role="group" aria-label="File"><button data-e="d" aria-pressed="true">Design</button><button data-e="t" aria-pressed="false">Testbench</button></div>
       <div class="eds" data-on="d"><div class="ed" data-f="d"><b>Design</b><div></div></div><div class="ed" data-f="t"><b>Testbench</b><div></div></div></div>
       <div class="bar acts2">${kind === 'try' ? '<button class="red" id="pcheck">Check my answer</button><button class="btn" id="prun">Run testbench</button>' : '<button class="red" id="prun">Run</button>'}<button class="btn" id="pstop" hidden>Stop</button><button class="btn" id="pshare">Share</button><button class="btn" id="preset">Start again</button><span id="pst" role="status"></span></div>
       <div id="pout"></div><p class="cap foot">Runs <a href="https://steveicarus.github.io/iverilog/" target="_blank" rel="noopener">Icarus Verilog</a> 12 (<a href="sim/COPYING.txt">GPL</a>, <a href="sim/NOTICE.txt">notice</a>) inside your browser. Your code is not sent to any server. Ctrl + Enter also runs it.</p></section>`;
     const say = m => $('#pst').textContent = m, go = (a, b) => location.hash = 'playground' + (a ? `/${a}/${b}` : '');
-    $('#pt').onchange = e => { save(); e.target.value ? go('try', e.target.value) : go() };
+    $('#pt').onchange = e => { save(); e.target.value ? go('code', e.target.value + '/' + (STYLE[st] ? st : 'd')) : go() };
     $$('[data-k]').forEach(b => b.onclick = () => { save(); b.dataset.k === 'try' ? go('try', id) : go('code', id + '/' + b.dataset.k) });
     const tab = f => { $('.eds').dataset.on = f; $$('[data-e]').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === f)) };
     $$('[data-e]').forEach(b => b.onclick = () => tab(b.dataset.e));
@@ -233,6 +234,8 @@ endmodule
       sure = 0; b.textContent = 'Start again'; ed.d?.set(o[0]); ed.t?.set(o[1]); code = { d: o[0], t: o[1] }; save(); $('#pout').innerHTML = ''; say('') };
     const onRun = () => (kind === 'try' ? $('#pcheck') : $('#prun')).click();
 
+    const bare = c => plain(c).replace(/\s+/g, ''), empty = () => { if (kind !== 'try' || bare(code.d) !== bare(o[0])) return false;
+      say(''); put(`<p class="verdict bad">Your design is still empty.</p><p class="task">Write the logic where it says "your code here". Until then ${s2(t.sim.out.map(x => x[0]))} would only show z, which means nothing drives the output.</p><div class="bar"><a class="btn" href="#playground/code/${t.id}/d">See the working code</a><a class="btn" href="#${t.id}" data-tab="learn">Read the lesson</a></div>`, []); return true };
     /* results */
     const working = on => { $$('#prun,#pcheck').forEach(b => b.disabled = on); $('#pstop').hidden = !on; if (on) { say(sim ? 'Running…' : 'Loading the simulator (first time only)…'); $('#pout').innerHTML = ''; ed.d?.marks([]); ed.t?.marks([]) } };
     const listed = (l, title) => l.length ? `<h2>${title}</h2><ul class="probs">${l.map(p => `<li class="${p.warn ? 'warn' : ''}">${p.line && p.file !== 'c' ? `<button data-go="${p.file}.${p.line}">${LABEL[p.file]}, line ${p.line}</button>` : p.file ? `<b>${LABEL[p.file]}</b>` : ''}<div><p>${esc(p.say)}</p>${p.raw && !p.raw.includes(p.say) ? `<code>${esc(p.raw)}</code>` : ''}</div></li>`).join('')}</ul>` : '';
@@ -242,7 +245,7 @@ endmodule
     const failed = r => { if (r.stopped) { say('Stopped.'); return true }
       if (r.compile.exitCode === 124 || r.sim?.timedOut) { say(''); put(`<p class="verdict bad">Stopped after ${WAIT / 1000} seconds. The simulation never ended. Check for a loop without any delay, and for a missing $finish.</p>`, []); return true }
       const l = problems(r.compile.stderr, code); if (!r.sim) { const n = l.filter(p => !p.warn).length; say(''); put(`<p class="verdict bad">Not running yet. ${n > 1 ? `Fix these ${n} problems` : 'Fix this problem'}.</p>${listed(l, 'What to fix')}`, l); return true } return false };
-    $('#prun').onclick = () => job(async now => {
+    $('#prun').onclick = () => empty() || job(async now => {
       const both = plain(code.d) + '\n' + plain(code.t), files = { 'design.v': code.d }; if (code.t.trim()) files['testbench.v'] = code.t;
       const endless = /\bforever\b|\balways\s*(begin\s*)?#/.test(both) && !/\$(finish|stop)\b/.test(both), dump = !/\$dumpvars\b/.test(both);
       if (endless || dump) files['zz_helper.v'] = `module dlab_helper;\ninitial begin ${/\$dumpfile\b/.test(both) ? '' : '$dumpfile("wave.vcd");'} ${dump ? '$dumpvars;' : ''} ${endless ? `#${LIMIT} $finish;` : ''} end\nendmodule\n`;
@@ -252,13 +255,16 @@ endmodule
       const l = problems(r.compile.stderr, code), wave = Object.entries(r.files).find(([n]) => /\.vcd$/i.test(n)) || Object.entries(r.files).find(([, b]) => new TextDecoder().decode(b.slice(0, 5)) === '$date');
       let data = null, big = false; if (wave) { big = wave[1].length > 3e7; if (!big) data = vcd(new TextDecoder().decode(wave[1])); if (data && !/`timescale\b/.test(both)) data.unit = 0 }
       let out = (r.sim.stdout + (r.sim.stderr ? '\n' + r.sim.stderr : '')).split('\n').filter(x => !/^VCD (info|warning)|zz_helper\.v:\d+: \$finish|^\S+\.v:\d+: \$(finish|stop) called/.test(x)).join('\n').trimEnd(); const cut = out.length > 60000; if (cut) out = out.slice(0, 60000);
+      const top = data?.sig.length ? Math.min(...data.sig.map(q => q.depth)) : 0, dead = (data?.sig || []).filter(q => q.depth === top && q.kind === 'wire' && q.ch.v.length && q.ch.v.every(v => /^z+$/.test(v))).map(q => q.name);
+      const zNote = dead.length && code.t.trim() ? `<p class="verdict bad">${esc(s2(dead))} ${dead.length > 1 ? 'have' : 'has'} no value (z).</p><p class="task">z means nothing drives the signal. Give ${dead.length > 1 ? 'these outputs' : 'this output'} a value in the design, for example with assign, and check that the port is connected in the testbench.</p>` : '';
+      const xNote = /=[01z]*x/.test(out) ? '<p class="cap">x means unknown: the signal has no value yet. This is normal before the first clock edge, write or reset.</p>' : '';
       say('Done.'); const moved = data && data.sig.some(s => s.ch.t.length > 1);
-      put(`${endless ? `<p class="task">Your testbench has no $finish, so the run was stopped at time ${LIMIT}. Add <code>$finish;</code> where it should end.</p>` : ''}${listed(l, 'Warnings')}<div id="wv"></div>${big ? '<p class="task">The waveform is too large to show. Make the simulation shorter.</p>' : !moved ? `<p class="task">${code.t.trim() ? 'No signal changed during this run, so there is no waveform. Give your inputs some values with delays, like #10 a = 1;' : 'There is no testbench, so nothing drives your inputs. Write one in the Testbench box.'}</p>` : ''}
-        <h2>Output</h2>${out ? `<pre class="con" tabindex="0">${esc(out)}</pre>` : '<p class="empty">Nothing was printed. Use $display or $monitor in the testbench to print values.</p>'}${cut ? '<p class="cap">Only the first part is shown.</p>' : ''}`, l);
+      put(`${zNote}${endless ? `<p class="task">Your testbench has no $finish, so the run was stopped at time ${LIMIT}. Add <code>$finish;</code> where it should end.</p>` : ''}${listed(l, 'Warnings')}<div id="wv"></div>${big ? '<p class="task">The waveform is too large to show. Make the simulation shorter.</p>' : !moved ? `<p class="task">${code.t.trim() ? 'No signal changed during this run, so there is no waveform. Give your inputs some values with delays, like #10 a = 1;' : 'There is no testbench, so nothing drives your inputs. Write one in the Testbench box.'}</p>` : ''}
+        <h2>Output</h2>${out ? `${xNote}<pre class="con" tabindex="0">${esc(out)}</pre>` : '<p class="empty">Nothing was printed. Use $display or $monitor in the testbench to print values.</p>'}${cut ? '<p class="cap">Only the first part is shown.</p>' : ''}`, l);
       if (moved) waveform($('#wv'), data);
       $('#pout').scrollIntoView({ block: 'nearest' });
     });
-    if ($('#pcheck')) $('#pcheck').onclick = () => job(async now => {
+    if ($('#pcheck')) $('#pcheck').onclick = () => empty() || job(async now => {
       const T = tests(t), s = t.sim, r = await simulate({ 'design.v': code.d, 'check.v': T.code }, { top: 'dlab_check' }); if (!now()) return; if (failed(r)) return;
       const l = problems(r.compile.stderr, code).filter(p => p.file !== 'c'), e = r.sim.stdout.match(/^@E (\d+)/m); say('');
       if (!e) return put('<p class="verdict bad">The tests did not finish. Remove $finish or $stop from your design.</p>' + listed(l, 'Warnings'), l);
