@@ -93,3 +93,22 @@ const Account = (() => {
   return { open, keep, soon: () => plan(500), get name() { return me?.name }, get canLogin() { return !!LAB.API && !me }, store: async () => LAB.API && me ? db : null, guestNote: () => LAB.API ? 'Log in to save your progress on every device.' : 'Progress is saved in this browser only.' };
 })();
 const labStore = Account.store;
+
+/* People online now: each open page checks in once a minute with a random number, no name or email. */
+(() => {
+  const box = document.getElementById('live'); if (!LAB.API) return;
+  let id = ''; try { id = localStorage.getItem('dlab-live') || '' } catch (e) {}
+  if (!/^[a-z0-9]{8,20}$/.test(id)) { id = [...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join(''); try { localStorage.setItem('dlab-live', id) } catch (e) {} }
+  let last = 0, shown = 0;
+  const send = async () => {
+    if (document.hidden || Date.now() - last < 55000) return; last = Date.now();
+    try { const r = await (await fetch(LAB.API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'live', id }) })).json();
+      if (r.online > 0) { shown = Date.now(); box.textContent = r.online + ' online now'; box.title = r.online === 1 ? 'Only you are here right now' : r.online + ' people have this website open right now'; box.hidden = false } }
+    catch (e) {}
+    if (Date.now() - shown > 180000) box.hidden = true;   // never show an old number
+  };
+  send(); setInterval(send, 60000);
+  addEventListener('visibilitychange', send);
+  addEventListener('pageshow', e => { if (e.persisted) { last = 0; send() } });
+  addEventListener('pagehide', () => navigator.sendBeacon(LAB.API, JSON.stringify({ action: 'live', id, bye: 1 })));
+})();

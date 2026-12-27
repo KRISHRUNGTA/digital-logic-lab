@@ -40,3 +40,4 @@ Do not share this sheet publicly. It contains the names and emails of your users
 ## PDF pages
 
 The folder `pg` holds scanned handwritten notes. Publish them only if the person who wrote them agrees. To leave them out, set `SHOW_PDF: false` in `config.js` and delete the folder `pg`.
+- "online now" counts the browsers that have the website open. It uses a random number, updates once a minute, and is not saved in the sheet.

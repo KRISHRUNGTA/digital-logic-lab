@@ -33,7 +33,7 @@ function doGet() { return reply({ ok: true, app: APP }); }
 function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
-    var run = { start: start, verify: verify, load: load, save: save, logout: logout, remove: removeAccount }[q.action];
+    var run = { start: start, verify: verify, load: load, save: save, logout: logout, remove: removeAccount, live: live }[q.action];
     if (!run) throw new Error('Unknown request.');
     return reply(run(q));
   } catch (err) {
@@ -141,6 +141,22 @@ function removeAccount(q) {
     dropRows(tab('Sessions'), function (r) { return r[1] === u.id; });
     return { ok: true };
   });
+}
+
+/* ---------- people online now ---------- */
+// Each open page checks in once a minute with a random number. Nothing about this goes into the sheet.
+var LIVE_SECONDS = 150;
+function live(q) {
+  var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock(), id = String(q.id || '');
+  if (!/^[a-z0-9]{8,20}$/.test(id)) throw new Error('Unknown request.');
+  var mine = lock.tryLock(4000);      // when busy, only read the count and try again next minute
+  try {
+    var all = JSON.parse(cache.get('live') || '{}'), t = Math.floor(Date.now() / 1000), list = {};
+    Object.keys(all).forEach(function (k) { if (t - all[k] < LIVE_SECONDS) list[k] = all[k]; });
+    if (q.bye) delete list[id]; else if (list[id] || Object.keys(list).length < 2000) list[id] = t;
+    if (mine) cache.put('live', JSON.stringify(list), LIVE_SECONDS);
+    return { online: Object.keys(list).length };
+  } finally { if (mine) lock.releaseLock(); }
 }
 
 /* ---------- helpers ---------- */
