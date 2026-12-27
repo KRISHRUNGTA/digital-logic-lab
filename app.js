@@ -4,7 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const UNITS={2:'Combinational logic',3:'Sequential logic',4:'Registers and counters',5:'Memory, programmable logic and codes'};
 const byId=Object.fromEntries(TOPICS.map(t=>[t.id,t]));
-const GOAL=3600, main=$('#main');
+const PLAY=typeof Playground!=='undefined', main=$('#main');
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
 /* ---------- saved progress: database first, this browser as a fallback ---------- */
@@ -31,51 +31,36 @@ const isDone=t=>!!S.topics[t.id]?.done, cards=t=>S.topics[t.id]?.cards||{}, isWe
 const doneList=()=>TOPICS.filter(isDone);
 const nextTopic=()=>TOPICS.find(t=>!isDone(t));
 
-/* ---------- one-hour session ---------- */
-let run=0; const base=()=>S.days[day()]?.sec||0, spent=()=>base()+(run?(Date.now()-run)/1000:0);
-function bank(){if(!run)return;const d=(Date.now()-run)/1000;run=Date.now();if(d>=1)mutate('days',day(),x=>({...x,sec:Math.round((x.sec||0)+d)}))}
-function toggle(){if(run){bank();run=0;Account.soon()}else run=Date.now();tick();if(!route())home()}
-setInterval(()=>{if(run&&(Date.now()-run)>30000)bank();tick()},500);
-addEventListener('visibilitychange',()=>document.hidden&&bank());addEventListener('pagehide',bank);
 const SEG=[126,48,109,121,51,91,95,112,127,123];
 const POLY=['12,4 48,4 43,11 17,11','51,7 51,47 44,42 44,15','51,53 51,93 44,85 44,58','12,96 48,96 43,89 17,89','9,53 9,93 16,85 16,58','9,7 9,47 16,42 16,15','14,50 19,46 41,46 46,50 41,54 19,54'];
 const digit=v=>`<svg viewBox="0 0 60 100" aria-hidden="true">${POLY.map((p,i)=>`<polygon points="${p}" class="${v>>(6-i)&1?'on':''}"/>`).join('')}</svg>`;
-let shown='';
-function tick(){
-  const left=Math.max(0,Math.ceil(GOAL-spent())), m=String(left/60|0).padStart(2,'0'), s=String(left%60).padStart(2,'0');
-  $('#mini').textContent=m+':'+s; $('#play').textContent=run?'Pause':'Start'; $('#play').setAttribute('aria-label',(run?'Pause':'Start')+' today\'s session');
-  const c=$('#clock'); if(c&&shown!==m+s+!!run+c.dataset.n){shown=m+s+!!run+c.dataset.n;c.innerHTML=[...m].map(x=>digit(SEG[x])).join('')+'<i></i>'+[...s].map(x=>digit(SEG[x])).join('');c.setAttribute('aria-label',`${m} minutes ${s} seconds left`);
-    $('#go').textContent=run?'Pause session':spent()>5?(left?'Continue session':'Keep going'):'Start 1-hour session';
-    $('#left').textContent=left?`${Math.ceil(left/60)} min left today`:'Today\'s hour is complete'}
-}
-
 /* ---------- time on the website: counted while the page is visible and in use ---------- */
 let used=Date.now(), beat=Date.now(), idle=0;
 for(const e of['pointerdown','pointermove','keydown','scroll','touchstart'])addEventListener(e,()=>used=Date.now(),{passive:true});
-function bankSite(){const n=Date.now(),d=Math.min(30,(n-beat)/1000);beat=n;if(!document.hidden&&(run||n-used<180000))idle+=d;if(idle>=30){const a=idle;idle=0;mutate('days',day(),x=>({...x,site:Math.round((x.site||0)+a)}))}}
+function bankSite(){const n=Date.now(),d=Math.min(30,(n-beat)/1000);beat=n;if(!document.hidden&&n-used<180000)idle+=d;if(idle>=30){const a=idle;idle=0;mutate('days',day(),x=>({...x,site:Math.round((x.site||0)+a)}))}}
 setInterval(bankSite,10000);
 const siteSec=k=>(S.days[k]?.site||0)+(k==day()?idle:0);
 const dur=s=>{const m=Math.round(s/60);return m<60?m+' min':(m/60|0)+' h'+(m%60?' '+m%60+' min':'')};
 
 /* ---------- my progress ---------- */
-const PERKS=[['Same progress everywhere','Start on the laptop, continue on the phone.'],['Your history','See what you studied on each day and which topics are done.'],['Time spent','Time on the website and in your one-hour sessions, day by day.'],['Your weak questions','Everything you marked "Revise again" is kept in one list.']];
+const PERKS=[['Same progress everywhere','Start on the laptop, continue on the phone.'],['Your history','See what you studied on each day and which topics are done.'],['Time spent','Time on the website, day by day.'],['Your weak questions','Everything you marked "Revise again" is kept in one list.']];
 const perks=()=>`<div class="perks">${PERKS.map(([a,b])=>`<div><b>${a}</b><p>${b}</p></div>`).join('')}</div>`;
+function streak(){const on=k=>siteSec(k)>=300||Object.values(S.topics).some(t=>t.done&&t.on==k);let n=0;for(let i=on(day())?0:1;on(day(i));i++)n++;return n}
 function progress(){
   document.title='My progress · Digital Logic Lab';
   const keys=[...new Set([...Object.keys(S.days),...Object.values(S.topics).flatMap(t=>[t.on,t.seen])])].filter(k=>/^\d{4}-/.test(k||'')).sort().reverse();
-  const on=k=>siteSec(k)>=300||(S.days[k]?.sec||0)>=60||Object.values(S.topics).some(t=>t.done&&t.on==k);
-  let streak=0;for(let i=on(day())?0:1;on(day(i));i++)streak++;
+  const n=streak();
   const total=f=>Object.keys(S.days).reduce((a,k)=>a+f(k),0)+0, weak=TOPICS.flatMap(t=>Object.values(cards(t))).filter(m=>m=='again').length;
   const nice=k=>{const[y,m,d]=k.split('-').map(Number);return k==day()?'Today':new Date(y,m-1,d).toLocaleDateString('en',{weekday:'short',day:'numeric',month:'short'})};
   const last=Array.from({length:14},(_,i)=>day(13-i)), top=Math.max(3600,...last.map(siteSec));
   const names=l=>l.map(t=>`<a href="#${t.id}" data-tab="learn">${esc(t.t)}</a>`).join(', ');
   main.innerHTML=`<section class="hero"><div class="wrap"><h1>${Account.name?esc(Account.name.split(' ')[0])+', here is your progress':'My progress'}</h1>
-    <div class="figs"><div><b>${doneList().length}<small> / ${TOPICS.length}</small></b>topics done</div><div><b>${dur(total(siteSec))}</b>on the website</div><div><b>${dur(total(k=>S.days[k]?.sec||0))}</b>in study sessions</div><div><b>${streak}</b>${streak==1?'day':'days'} in a row</div></div></div></section>
+    <div class="figs"><div><b>${doneList().length}<small> / ${TOPICS.length}</small></b>topics done</div><div><b>${dur(total(siteSec))}</b>on the website</div><div><b>${weak}</b>${weak==1?'question':'questions'} to revise</div><div><b>${n}</b>${n==1?'day':'days'} in a row</div></div></div></section>
   <section class="wrap">${Account.canLogin?`<div class="join"><h2>Log in to keep this</h2><p>Right now your progress lives only in this browser.</p>${perks()}<button class="red" data-login>Log in or sign up</button></div>`:''}
    <div class="cols"><div><h2>Last 14 days</h2><div class="fort" role="img" aria-label="Minutes on the website, last 14 days">${last.map(k=>`<div title="${nice(k)}: ${dur(siteSec(k))}"><i><u style="height:${siteSec(k)/top*100}%"></u></i>${+k.slice(8)}</div>`).join('')}</div><p class="cap">Time on the website. Full height = ${dur(top)}.</p>
      ${weak?`<p><a class="btn" href="#interview" id="weak">${weak} question${weak>1?'s':''} to revise again</a></p>`:''}</div>
     <div><h2>By unit</h2>${Object.entries(UNITS).map(([u,l])=>{const a=TOPICS.filter(t=>t.u==u),d=a.filter(isDone).length;return `<div class="unit"><span>${l}</span><span>${d} of ${a.length}</span><i><u style="width:${d/a.length*100}%"></u></i></div>`}).join('')}</div></div>
-   <h2>History</h2>${keys.length?`<ul class="hist">${keys.slice(0,60).map(k=>{const d=TOPICS.filter(t=>isDone(t)&&S.topics[t.id].on==k),o=TOPICS.filter(t=>S.topics[t.id]?.seen==k&&!d.includes(t));return `<li><b>${nice(k)}</b><div>${dur(siteSec(k))} on the website, ${dur(S.days[k]?.sec||0)} in sessions${d.length?`<p>Done: ${names(d)}</p>`:''}${o.length?`<p>Last opened: ${names(o)}</p>`:''}</div></li>`}).join('')}</ul>`:'<p class="empty">Nothing yet. Open a topic and your history starts here.</p>'}</section>`;
+   <h2>History</h2>${keys.length?`<ul class="hist">${keys.slice(0,60).map(k=>{const d=TOPICS.filter(t=>isDone(t)&&S.topics[t.id].on==k),o=TOPICS.filter(t=>S.topics[t.id]?.seen==k&&!d.includes(t));return `<li><b>${nice(k)}</b><div>${dur(siteSec(k))} on the website${d.length?`<p>Done: ${names(d)}</p>`:''}${o.length?`<p>Last opened: ${names(o)}</p>`:''}</div></li>`}).join('')}</ul>`:'<p class="empty">Nothing yet. Open a topic and your history starts here.</p>'}</section>`;
   $('#weak')?.addEventListener('click',()=>qf='again');
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-login]'))Account.open()});
@@ -84,12 +69,13 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-login]'))Accoun
 let filter='all', term='';
 function home(){
   document.title='Digital Logic Lab';
-  const n=nextTopic(), d=doneList().length, week=[6,5,4,3,2,1,0].map(k=>{const dt=new Date();dt.setDate(dt.getDate()-k);return[dt.toLocaleDateString('en',{weekday:'short'}),Math.min(1,(k?S.days[day(k)]?.sec||0:spent())/GOAL),k]});
+  const n=nextTopic(), d=doneList().length, back=[6,5,4,3,2,1,0].map(day), top=Math.max(1800,...back.map(siteSec)), run=streak();
   main.innerHTML=`<section class="hero"><div class="wrap two">
     <div><h1>Digital Logic Lab</h1><p>Digital System Design and Verilog, made for second-semester students. Pick any topic from half adder to Hamming code. Learn it, write it in three Verilog styles, revise it or practise interview questions.</p>
-      ${n?`<a class="next" href="#${n.id}" data-tab="learn"><small>${d?'Next topic':'Start here'}</small><b>${esc(n.t)}</b></a>`:'<p><b>All topics done.</b> Use Revise and Interview to stay sharp.</p>'}</div>
-    <div class="panel"><div id="clock" role="timer" data-n="${Date.now()}"></div><div class="row"><button id="go" class="red"></button><span id="left"></span></div>
-      <div class="week" aria-label="Study time, last 7 days">${week.map(([l,p,k])=>`<div title="${Math.round(p*60)} min"><i><u style="height:${p*100}%"></u></i>${k?l:'Today'}</div>`).join('')}</div></div>
+      ${n?`<a class="next" href="#${n.id}" data-tab="learn"><small>${d?'Next topic':'Start here'}</small><b>${esc(n.t)}</b></a>`:'<p><b>All topics done.</b> Use Revise and Interview to stay sharp.</p>'}${PLAY?'<p class="alt"><a href="#playground">Open the Verilog playground</a></p>':''}</div>
+    <div class="panel"><div class="tot"><b>${d}<small> / ${TOPICS.length}</small></b><span>topics done</span><b>${run}</b><span>${run==1?'day':'days'} in a row</span></div>
+      <div class="all" role="img" aria-label="${d} of ${TOPICS.length} topics done"><u style="width:${d/TOPICS.length*100}%"></u></div>
+      <div class="week" role="img" aria-label="Time on the website, last 7 days">${back.map((k,i)=>`<div title="${dur(siteSec(k))}"><i><u style="height:${siteSec(k)/top*100}%"></u></i>${i==6?'Today':new Date(k+'T12:00').toLocaleDateString('en',{weekday:'short'})}</div>`).join('')}</div><a class="plink" href="#progress">See my progress</a></div>
   </div></section>
   ${Account.canLogin?`<section class="wrap"><div class="join"><h2>Log in and keep your progress</h2>${perks()}<button class="red" data-login>Log in or sign up</button></div></section>`:''}
   <section class="wrap list"><div class="bar"><h2><span id="cnt">${d}</span> of ${TOPICS.length} topics done</h2>
@@ -97,10 +83,10 @@ function home(){
     <div class="bar"><input id="search" type="search" placeholder="Search topics" aria-label="Search topics" value="${esc(term)}">
     <div class="seg" role="group" aria-label="Filter">${[['all','All'],['todo','To do'],['done','Done'],['weak','Revise again']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter==k}">${l}</button>`).join('')}</div></div>
     <div id="topics"></div></section>`;
-  $('#go').onclick=toggle; $('#mix').onclick=()=>mixed();
+  $('#mix').onclick=()=>mixed();
   $('#search').oninput=e=>{term=e.target.value;listTopics()};
   $$('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;$$('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b));listTopics()});
-  listTopics(); shown='';tick();
+  listTopics();
 }
 function listTopics(){
   const q=term.trim().toLowerCase();
@@ -207,7 +193,7 @@ function body(t){
       else{$('[data-t=ask]').click();$('.tabs').scrollIntoView({block:'start'})}};
   } else if(tab=='code'){
     const c=style=='t'?testbench(t):t.code[style];
-    b.innerHTML=`<div class="bar"><div class="seg" role="group" aria-label="Modeling style">${[['s','Structural'],['d','Dataflow'],['b','Behavioral'],['t','Testbench']].map(([k,l])=>`<button data-s="${k}" aria-pressed="${style==k}">${l}</button>`).join('')}</div><button class="btn" id="copy">Copy</button></div>
+    b.innerHTML=`<div class="bar"><div class="seg" role="group" aria-label="Modeling style">${[['s','Structural'],['d','Dataflow'],['b','Behavioral'],['t','Testbench']].map(([k,l])=>`<button data-s="${k}" aria-pressed="${style==k}">${l}</button>`).join('')}</div><button class="btn" id="copy">Copy</button>${PLAY?`<a class="btn" href="#playground/code/${t.id}/${style=='t'?'b':style}">Run in playground</a><a class="btn" href="#playground/try/${t.id}">Write it yourself</a>`:''}</div>
      <p>${WHY[style]}${style=='d'&&t.sim.seq&&/always/.test(c)?' The next-state logic is dataflow. The flip-flop itself still needs an always block.':''}</p><pre class="num" tabindex="0"><code>${c.replace(/\n$/,'').split('\n').map(l=>`<span>${hl(l)}\n</span>`).join('')}</code></pre>
      ${style=='t'?'':`<h2>Why it is written this way</h2><p class="lead">${rich(IDEA[t.id][style])}</p>`}
      <h2>Line by line</h2><ol class="lines">${explain(t,style,c).map(x=>`<li><div><small>${x.from==x.to?'Line '+x.from:`Lines ${x.from}–${x.to}`}</small><code>${hl(x.code)}</code></div><p>${rich(x.why)}</p></li>`).join('')}</ol>
@@ -248,11 +234,10 @@ function showMix(){if(!mix)return mixed();document.title='Mixed round · Digital
 
 /* ---------- routing ---------- */
 function route(){return decodeURIComponent(location.hash.slice(1))}
-function render(){const r=route();byId[r]?topic(byId[r]):r=='interview'?interview():r=='progress'?progress():r=='mixed'?showMix():home();tick()}
+function render(){const r=route();if(PLAY&&/^playground(\/|$)/.test(r)){if($('#pdf')&&!$('#pdf').hidden)shut();return Playground.open(main,r)}if(PLAY)Playground.close();byId[r]?topic(byId[r]):r=='interview'?interview():r=='progress'?progress():r=='mixed'?showMix():home()}
 function refresh(){const r=route();if(!r){if(document.activeElement?.id!='search')home()}else if(r=='progress')progress();else if(byId[r]&&tab!='code')body(byId[r])}
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-tab]');if(a){tab=a.dataset.tab;if(a.getAttribute('href')=='#'+route())render()}
   const h=e.target.closest('a[href="#"]');if(h){e.preventDefault();if(route())location.hash='';else scrollTo(0,0)}});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-$('#play').onclick=toggle;
 render();
 }

@@ -24,9 +24,9 @@ After changing Code.gs later: Deploy > Manage deployments > Edit > Version: New 
 
 | Tab | What is in it |
 |---|---|
-| Users | name, email, joined, last active, topics done, minutes |
+| Users | name, email, joined, last active, topics done, minutes on the website |
 | Progress | each topic: done or not, date, question marks, last opened |
-| Study | each day: session time and time on the website |
+| Study | each day: time on the website (the "session" columns belonged to an old timer and stay as they are) |
 
 For Excel: File > Download > Microsoft Excel (.xlsx). A hidden tab "Sessions" keeps logins alive, please leave it.
 
