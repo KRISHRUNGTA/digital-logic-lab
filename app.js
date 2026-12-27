@@ -209,7 +209,7 @@ function body(t){
     $('#copy').onclick=async e=>{const x=e.currentTarget;try{await navigator.clipboard.writeText(c);x.textContent='Copied'}catch(_){getSelection().selectAllChildren($('pre code'));x.textContent='Selected, now copy'}setTimeout(()=>x.textContent='Copy',1800)};
   } else if(tab=='revise') b.innerHTML=`<div class="cols"><div>${eqs(t)}${mem(t)}</div><div>${table(t)}${wave(t)}${kmaps(t)}</div></div>`;
   else if(tab=='exam'){const l=EXAMS.q.filter(q=>q[1].includes(t.id)).sort((x,y)=>(y[1][0]==t.id)-(x[1][0]==t.id));
-    b.innerHTML=l.length?`<p class="cap under">Asked in VIT exams, reworded in simple English. Circuits and state diagrams are written as tables.</p><div class="qs">${l.map(q=>exam(q,t.id)).join('')}</div><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`:`<p class="empty">No question on this topic in the papers so far.</p><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`}
+    b.innerHTML=l.length?`<p class="cap under">Asked in VIT exams, shown as printed in the paper. Tap a question to zoom.</p><div class="qs">${l.map(q=>exam(q,t.id)).join('')}</div><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`:`<p class="empty">No question on this topic in the papers so far.</p><div class="bar end"><a class="btn" href="#exams">All exam questions</a></div>`}
   else {b.innerHTML=`<div class="qs">${t.qa.map((q,i)=>card(t,i)).join('')}</div>`}
   mark(t);
 }
@@ -235,9 +235,12 @@ function interview(){
 const xname=k=>byId[k]?byId[k].t:EXAMS.extra[k], xopen=new Set();
 const xwave=(n,S)=>{const X=66,U=44,H=38,k=Object.keys(S);return `<div class="scroll"><svg class="wv" width="${X+n*U+8}" height="${k.length*H+4}" role="img" aria-label="Input waves: ${k.join(', ')}">${k.map((s,r)=>{const[v0,...ch]=S[s],y=r*H+8,h=v=>v?y+3:y+22;let v=v0,p=`M${X} ${h(v)}`;for(const c of ch){p+=`L${X+c*U} ${h(v)}`;v^=1;p+=`L${X+c*U} ${h(v)}`}return `<g class="${s=='clk'?'c':'i'}"><text x="0" y="${r*H+25}">${s}</text><path d="${p}L${X+n*U} ${h(v)}"/></g>`}).join('')}</svg></div>`};
 const xdata=b=>b.map(x=>x[0]=='c'?`<pre class="num" tabindex="0"><code>${x[1].split('\n').map(l=>`<span>${hl(l)}\n</span>`).join('')}</code></pre>`:x[0]=='e'?`<ul class="xe">${x[1].map(l=>`<li>${rich(l)}</li>`).join('')}</ul>`:x[0]=='w'?xwave(x[1],x[2]):x[2].every(r=>r.every(c=>c.length<9))||x[1].length>5?Tables.values({head:x[1],rows:x[2],label:'Question data'}):Tables.text('xt',x[1].map(esc),x[2].map(r=>r.map(rich)))).join('');
-function exam(q,here){const[id,tags,text,data,ans,paper,no,marks]=q,o=xopen.has(id);
-  return `<article class="q${data.length?' xq':''}" id="x-${id}"><div class="qt"><h3>${rich(text)}</h3>${xdata(data)}<p class="meta"><span>${esc(paper)}, Q${esc(no)}</span><span>${esc(marks)} marks</span>${tags.filter(k=>k!=here).map(k=>byId[k]?`<a href="#${k}" data-tab="exam">${esc(xname(k))}</a>`:`<a href="#exams/${k}">${esc(xname(k))}</a>`).join('')}</p></div>
-   ${!ans?'':o?`<div class="ansb"><p class="ans">${rich(ans)}</p></div>`:`<button class="btn" data-x="${id}" data-here="${here||''}">Show answer</button>`}</article>`}
+/* the question as printed: one picture per paper, moved so that only this question shows */
+const xshot=(q)=>{const[f,sw,sh,y,w,h]=q[8];return `<button class="shot" aria-expanded="false" aria-label="Question as printed in the paper. Press to zoom."><span style="aspect-ratio:${w}/${h}"><img loading="lazy" decoding="async" src="papers/${f}.webp" width="${sw}" height="${sh}" style="width:${sw/w*100}%;top:${-y/h*100}%" alt="${esc(q[2])}"></span></button>`};
+function exam(q,here){const[id,tags,text,data,ans,paper,no,marks,pic]=q,o=xopen.has(id);
+  return `<article class="q xq" id="x-${id}"><div class="qt">${pic?`<h3 class="xh">${esc(paper)}, Q${esc(no)}</h3>${xshot(q)}${pic[6]?`<p class="cap">Data for this question, written clearly:</p>${xdata(data)}`:''}`:`<h3 class="xh">${esc(paper)}, Q${esc(no)}</h3><p class="xt">${rich(text)}</p>${xdata(data)}`}<p class="meta"><span>${esc(marks)} marks</span>${tags.filter(k=>k!=here).map(k=>byId[k]?`<a href="#${k}" data-tab="exam">${esc(xname(k))}</a>`:`<a href="#exams/${k}">${esc(xname(k))}</a>`).join('')}</p>
+   ${!ans?'':o?`<div class="ansb"><p class="ans">${rich(ans)}</p></div>`:`<button class="btn" data-x="${id}" data-here="${here||''}">Show answer</button>`}</div></article>`}
+main.addEventListener('click',e=>{const s=e.target.closest('.shot');if(s)s.setAttribute('aria-expanded',s.classList.toggle('zoom'))});
 main.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const id=+b.dataset.x;xopen.add(id);b.closest('.q').outerHTML=exam(EXAMS.q.find(q=>q[0]==id),b.dataset.here)});
 let xterm='', xans=false;
 function exams(){
@@ -247,7 +250,7 @@ function exams(){
   main.innerHTML=`<section class="hero"><div class="wrap"><h1>Exam questions</h1><p>${EXAMS.q.length} questions from ${new Set(EXAMS.q.map(q=>q[5])).size} VIT papers of BECE102L and BEEE206L, sorted by topic. ${EXAMS.q.filter(q=>q[4]).length} have an answer.</p></div></section>
   <section class="wrap"><div class="bar"><label for="xt">Topic</label><select id="xt"><option value="">All topics</option><optgroup label="Topics on this site">${opt(used.filter(k=>byId[k]))}</optgroup><optgroup label="More exam topics">${opt(used.filter(k=>!byId[k]))}</optgroup></select></div>
   <div class="bar"><input id="search" type="search" placeholder="Search questions" aria-label="Search questions" value="${esc(xterm)}"><button class="btn" id="xa" aria-pressed="${xans}">Only with answer</button><span id="xn" role="status"></span></div>
-  <p class="cap">Questions are reworded in simple English. Circuits and state diagrams are written as tables. Answers come from the paper's own key, with mistakes corrected.</p><div id="xl"></div></section>`;
+  <p class="cap">Questions are shown as printed in the paper. Tap a question to zoom. Answers come from the paper's own key, with mistakes corrected.</p><div id="xl"></div></section>`;
   const list=()=>{const w=xterm.trim().toLowerCase(), f=EXAMS.q.filter(q=>(!pick||q[1].includes(pick))&&(!xans||q[4])&&(!w||(q[2]+' '+JSON.stringify(q[3])+' '+q[4]+' '+q[5]+' '+q[1].map(xname).join(' ')).toLowerCase().includes(w)));
     $('#xn').textContent=f.length+(f.length==1?' question':' questions');
     $('#xl').innerHTML=!f.length?'<p class="empty">No question matches.</p>':(pick?[pick]:order).map(k=>{const l=pick?f:f.filter(q=>q[1][0]==k);return l.length?`<h2>${byId[k]?`<a href="#${k}" data-tab="learn">${esc(xname(k))}</a>`:esc(xname(k))} <small>${l.length}</small></h2><div class="qs">${l.map(q=>exam(q,k)).join('')}</div>`:''}).join('')};
